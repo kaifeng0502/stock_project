@@ -4,11 +4,23 @@ import streamlit as st
 from app.config import DB_PATH, CHECKPOINT_PATH
 from app.pipeline import run_analysis
 from app.db import get_conn
+from eval.backfill import backfill_due_outcomes
 from eval.metrics import hit_rate, brier_score, calibration_buckets
 
 DISCLAIMER = "本系统仅用于学习与研究，输出不构成任何投资建议，不提供实盘交易指令。"
 
 st.set_page_config(page_title="多Agent股票辩论分析系统", layout="wide")
+
+# Lazy startup trigger for T+N outcome backfill (see design doc §6/§11.1).
+# Streamlit reruns this whole script on every user interaction, so guard with
+# session_state to only attempt this once per browser session, not once per rerun.
+if not st.session_state.get("_startup_backfill_attempted"):
+    st.session_state["_startup_backfill_attempted"] = True
+    try:
+        backfill_due_outcomes(DB_PATH, industry_index_map={})
+    except Exception as exc:
+        st.sidebar.warning(f"回填任务本次未成功: {exc}")
+
 page = st.sidebar.radio("页面", ["分析", "历史记录", "评估看板"])
 
 if page == "分析":

@@ -68,4 +68,10 @@ def compile_graph(variant: str = "full", checkpoint_path: str = "checkpoints.db"
     # mirroring what from_conn_string does internally minus the auto-close on context exit.
     conn = sqlite3.connect(checkpoint_path, check_same_thread=False)
     saver = SqliteSaver(conn)
-    return graph.compile(checkpointer=saver)
+    compiled = graph.compile(checkpointer=saver)
+    # Expose the raw connection so callers (app/pipeline.py) can close it after
+    # a run completes -- compile_graph is called once per run_analysis (up to
+    # hundreds of times across a batch/ablation sweep) and this connection would
+    # otherwise leak file descriptors for the lifetime of the process.
+    compiled._checkpoint_conn = conn
+    return compiled

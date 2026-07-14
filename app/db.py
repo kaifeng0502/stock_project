@@ -107,7 +107,8 @@ def fetch_recent_outcomes(conn, stock_code: str, limit: int = 5):
 
 def fetch_pending_outcomes(conn, older_than_days: int):
     return conn.execute(
-        "SELECT o.run_id AS run_id, r.stock_code AS stock_code, o.decided_at AS decided_at "
+        "SELECT o.run_id AS run_id, r.stock_code AS stock_code, o.decided_at AS decided_at, "
+        "o.action AS action "
         "FROM decision_outcomes o "
         "JOIN analysis_runs r ON r.id = o.run_id "
         "WHERE o.backfilled_at IS NULL "

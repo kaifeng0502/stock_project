@@ -42,31 +42,59 @@ def run_analysis(stock_code: str, stock_name: str, db_path: str, checkpoint_path
     }
 
     app = compile_graph(variant=variant, checkpoint_path=checkpoint_path)
-    result = app.invoke(initial_state, config={"configurable": {"thread_id": f"{stock_code}-{created_at}"}})
+    # NOTE (known limitation, out of scope for this fix round): thread_id is
+    # generated fresh on every run_analysis call, so there is no "retry this
+    # specific failed run_id" entry point. True crash-resume across separate
+    # process invocations (e.g. a web server restart mid-analysis) is not
+    # achievable with the current architecture -- see design doc §15.
+    thread_id = f"{stock_code}-{created_at}"
+    checkpoint_conn = getattr(app, "_checkpoint_conn", None)
 
-    final = result["final_decision"]
-    final_action = final["action"] if isinstance(final, dict) else final.action
-    final_confidence = final["confidence"] if isinstance(final, dict) else final.confidence
-    final_reasoning = final["reasoning"] if isinstance(final, dict) else final.reasoning
+    try:
+        try:
+            result = app.invoke(initial_state, config={"configurable": {"thread_id": thread_id}})
+        except Exception as exc:
+            with get_conn(db_path) as conn:
+                run_id = insert_run(
+                    conn, stock_code=stock_code, stock_name=stock_name, created_at=created_at,
+                    final_action=None, confidence=None, run_mode=run_mode, variant=variant, status="failed",
+                )
+            return {"status": "failed", "error": str(exc), "run_id": run_id}
 
-    with get_conn(db_path) as conn:
-        run_id = insert_run(
-            conn, stock_code=stock_code, stock_name=stock_name, created_at=created_at,
-            final_action=final_action, confidence=final_confidence,
-            run_mode=run_mode, variant=variant, status="success",
-        )
-        insert_details(
-            conn, run_id,
-            fundamental_report=_to_jsonable(result.get("fundamental_report")),
-            risk_report=_to_jsonable(result.get("risk_report")),
-            technical_report=_to_jsonable(result.get("technical_report")),
-            sentiment_report=_to_jsonable(result.get("sentiment_report")),
-            debate_history=_to_jsonable(result.get("debate_history", [])),
-            preliminary_decision=_to_jsonable(result.get("preliminary_decision")),
-            risk_review=_to_jsonable(result.get("risk_review")),
-            reasoning=final_reasoning, token_cost=None, latency_ms=None,
-            debate_rounds=result.get("debate_round", 0),
-        )
-        insert_pending_outcome(conn, run_id, final_action, final_confidence, created_at)
+        final = result["final_decision"]
+        final_action = final["action"] if isinstance(final, dict) else final.action
+        final_confidence = final["confidence"] if isinstance(final, dict) else final.confidence
+        final_reasoning = final["reasoning"] if isinstance(final, dict) else final.reasoning
 
-    return {"status": "success", "run_id": run_id, "final_decision": final}
+        with get_conn(db_path) as conn:
+            run_id = insert_run(
+                conn, stock_code=stock_code, stock_name=stock_name, created_at=created_at,
+                final_action=final_action, confidence=final_confidence,
+                run_mode=run_mode, variant=variant, status="success",
+            )
+            insert_details(
+                conn, run_id,
+                fundamental_report=_to_jsonable(result.get("fundamental_report")),
+                risk_report=_to_jsonable(result.get("risk_report")),
+                technical_report=_to_jsonable(result.get("technical_report")),
+                sentiment_report=_to_jsonable(result.get("sentiment_report")),
+                debate_history=_to_jsonable(result.get("debate_history", [])),
+                preliminary_decision=_to_jsonable(result.get("preliminary_decision")),
+                risk_review=_to_jsonable(result.get("risk_review")),
+                reasoning=final_reasoning, token_cost=None, latency_ms=None,
+                debate_rounds=result.get("debate_round", 0),
+            )
+            insert_pending_outcome(conn, run_id, final_action, final_confidence, created_at)
+
+        # Per design doc §9: "运行成功完成后清理该次 checkpoint" -- only on the
+        # success path. A failed run's checkpoint is left in place in case of a
+        # future manual resume (§10: "存在未完成的checkpoint时优先恢复而非重跑").
+        checkpointer = getattr(app, "checkpointer", None)
+        delete_thread = getattr(checkpointer, "delete_thread", None)
+        if delete_thread is not None:
+            delete_thread(thread_id)
+
+        return {"status": "success", "run_id": run_id, "final_decision": final}
+    finally:
+        if checkpoint_conn is not None:
+            checkpoint_conn.close()
