@@ -51,9 +51,20 @@ else:
             "FROM decision_outcomes o WHERE o.backfilled_at IS NOT NULL"
         ).fetchall()
     rows = [dict(r) for r in rows]
-    st.metric("T+20 命中率", hit_rate(rows, "t20") or "样本不足")
-    st.metric("T+20 Brier Score", brier_score(rows, "t20") or "样本不足")
-    st.write("置信度校准分桶：", calibration_buckets(rows, "t20"))
+
+    # Bug fix: use explicit is not None check to avoid treating 0.0 as falsy
+    hit_rate_value = hit_rate(rows, "t20")
+    hit_rate_display = hit_rate_value if hit_rate_value is not None else "样本不足"
+    st.metric("T+20 命中率", hit_rate_display)
+
+    brier_score_value = brier_score(rows, "t20")
+    brier_score_display = brier_score_value if brier_score_value is not None else "样本不足"
+    st.metric("T+20 Brier Score", brier_score_display)
+
+    # Bug fix: replace None values in calibration buckets with "样本不足" string
+    buckets = calibration_buckets(rows, "t20")
+    buckets_display = {k: (v if v is not None else "样本不足") for k, v in buckets.items()}
+    st.write("置信度校准分桶：", buckets_display)
 
 st.sidebar.markdown("---")
 st.sidebar.caption(DISCLAIMER)
