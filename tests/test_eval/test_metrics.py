@@ -43,3 +43,24 @@ def test_hit_rate_sell_with_zero_alpha_is_never_a_hit():
     # counting them as hits.
     rows = [{"action": "卖出", "confidence": 0.6, "alpha_t20": 0.0} for _ in range(30)]
     assert hit_rate(rows, "t20") == 0.0
+
+def test_calibration_buckets_per_bucket_min_sample_size_threshold():
+    # Test that individual confidence buckets with fewer than 30 samples
+    # return None, even when other buckets have sufficient samples.
+    rows = []
+
+    # Create a 0.7-0.8 bucket with only 10 rows (below MIN_SAMPLE_SIZE threshold)
+    for _ in range(10):
+        rows.append({"action": "买入", "confidence": 0.7, "alpha_t20": 0.05})
+
+    # Create a 0.8-0.9 bucket with 30 rows (meets MIN_SAMPLE_SIZE threshold)
+    for _ in range(30):
+        rows.append({"action": "买入", "confidence": 0.8, "alpha_t20": 0.05})
+
+    buckets = calibration_buckets(rows, "t20")
+
+    # Bucket with < 30 samples should return None
+    assert buckets["0.7-0.8"] is None
+
+    # Bucket with >= 30 samples should return computed hit rate (1.0 for all hits)
+    assert buckets["0.8-0.9"] == 1.0
