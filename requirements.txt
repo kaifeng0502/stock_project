@@ -1,0 +1,12 @@
+langgraph
+langchain
+langchain-deepseek
+langchain-anthropic
+langchain-openai
+akshare
+pandas
+pydantic
+streamlit
+python-dotenv
+pytest
+pytest-mock
