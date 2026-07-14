@@ -45,3 +45,21 @@ def test_veto_verdict_forces_watch_and_caps_confidence(monkeypatch):
     result = risk_review.run(state)
     assert result["final_decision"].action == "观望"
     assert result["final_decision"].confidence <= 0.3
+
+def test_downgrade_verdict_with_tiny_confidence_never_exceeds_preliminary(monkeypatch):
+    monkeypatch.setattr(risk_review, "get_llm", lambda node: FakeLLM(RiskReview(verdict="下调", comments="风险被低估")))
+    state = {
+        "preliminary_decision": PreliminaryDecision(action="买入", confidence=0.00009, reasoning="x"),
+        "risk_report": "R", "sentiment_report": "S",
+    }
+    result = risk_review.run(state)
+    assert result["final_decision"].confidence <= 0.00009
+
+def test_downgrade_verdict_at_zero_confidence_stays_zero(monkeypatch):
+    monkeypatch.setattr(risk_review, "get_llm", lambda node: FakeLLM(RiskReview(verdict="下调", comments="风险被低估")))
+    state = {
+        "preliminary_decision": PreliminaryDecision(action="买入", confidence=0.0, reasoning="x"),
+        "risk_report": "R", "sentiment_report": "S",
+    }
+    result = risk_review.run(state)
+    assert result["final_decision"].confidence == 0.0

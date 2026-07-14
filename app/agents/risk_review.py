@@ -22,7 +22,7 @@ def run(state: dict) -> dict:
     if review.verdict == "否决":
         final = FinalDecision(action="观望", confidence=min(prelim.confidence, 0.3), reasoning=review.comments)
     elif review.verdict == "下调":
-        final = FinalDecision(action=prelim.action, confidence=round(prelim.confidence * 0.7, 4), reasoning=review.comments)
+        final = FinalDecision(action=prelim.action, confidence=min(round(prelim.confidence * 0.7, 4), prelim.confidence), reasoning=review.comments)
     else:
         final = FinalDecision(action=prelim.action, confidence=prelim.confidence, reasoning=review.comments)
 
