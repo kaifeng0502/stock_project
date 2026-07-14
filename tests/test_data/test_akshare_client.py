@@ -33,3 +33,22 @@ def test_fetch_price_history_raises_on_exception(monkeypatch):
     monkeypatch.setattr(client.ak, "stock_zh_a_hist", boom)
     with pytest.raises(DataFetchError):
         fetch_price_history("600519")
+
+def test_fetch_news_raises_on_exception(monkeypatch):
+    def boom(symbol):
+        raise ValueError("network error")
+    monkeypatch.setattr(client.ak, "stock_news_em", boom)
+    with pytest.raises(DataFetchError):
+        fetch_news("600519")
+
+def test_fetch_financial_data_raises_on_exception(monkeypatch):
+    def boom(symbol):
+        raise ValueError("network error")
+    monkeypatch.setattr(client.ak, "stock_financial_abstract", boom)
+    with pytest.raises(DataFetchError):
+        fetch_financial_data("600519")
+
+def test_fetch_price_history_raises_on_empty(monkeypatch):
+    monkeypatch.setattr(client.ak, "stock_zh_a_hist", lambda symbol, period, adjust: pd.DataFrame())
+    with pytest.raises(DataFetchError):
+        fetch_price_history("600519")
