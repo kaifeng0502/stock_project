@@ -1,4 +1,19 @@
-from app.data.indicators import moving_average, compute_indicators
+from app.data.indicators import moving_average, compute_indicators, rsi
+
+def test_rsi_all_gains_is_100():
+    # Monotonically increasing prices: at least 15 values so the window=14
+    # rolling average is fully populated with only gains (no losses).
+    prices = [float(i) for i in range(1, 16)]
+    result = rsi(prices, window=14)
+    assert result[:14] == [None] * 14
+    assert result[14] == 100.0
+
+def test_rsi_no_movement_is_50():
+    # Flat price series: no gains and no losses across the full window.
+    prices = [10.0] * 15
+    result = rsi(prices, window=14)
+    assert result[:14] == [None] * 14
+    assert result[14] == 50.0
 
 def test_moving_average_known_values():
     prices = [1, 2, 3, 4, 5]

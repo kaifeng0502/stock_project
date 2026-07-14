@@ -16,6 +16,11 @@ def rsi(prices: list[float], window: int = 14) -> list[float | None]:
     avg_loss = loss.rolling(window=window).mean()
     rs = avg_gain / avg_loss.replace(0, float("nan"))
     result = 100 - (100 / (1 + rs))
+    # avg_loss == 0 makes rs undefined via the formula above (division was
+    # neutralized to NaN). Handle the two degenerate cases explicitly:
+    # all gains -> RSI is maximal (100); no movement at all -> neutral (50).
+    result = result.mask((avg_loss == 0) & (avg_gain > 0), 100.0)
+    result = result.mask((avg_loss == 0) & (avg_gain == 0), 50.0)
     return [None if pd.isna(v) else round(float(v), 2) for v in result]
 
 
