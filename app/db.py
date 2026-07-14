@@ -33,6 +33,23 @@ CREATE TABLE IF NOT EXISTS decision_outcomes (
 """
 
 
+ANALYSIS_DETAILS_COLUMNS = {
+    "fundamental_report", "risk_report", "technical_report", "sentiment_report",
+    "debate_history", "preliminary_decision", "risk_review",
+    "reasoning", "token_cost", "latency_ms", "debate_rounds",
+}
+
+DECISION_OUTCOMES_COLUMNS = {
+    "action", "confidence", "decided_at",
+    "t5_return", "t20_return",
+    "benchmark_t5", "benchmark_t20",
+    "industry_t5", "industry_t20",
+    "alpha_t5", "alpha_t20",
+    "hit_t5", "hit_t20",
+    "backfilled_at",
+}
+
+
 @contextmanager
 def get_conn(db_path: str):
     conn = sqlite3.connect(db_path)
@@ -57,6 +74,9 @@ def insert_run(conn, *, stock_code, stock_name, created_at, final_action,
 
 
 def insert_details(conn, run_id, **fields):
+    invalid = set(fields.keys()) - ANALYSIS_DETAILS_COLUMNS
+    if invalid:
+        raise ValueError(f"Invalid analysis_details column(s): {sorted(invalid)}")
     columns = ", ".join(fields.keys())
     placeholders = ", ".join(["?"] * len(fields))
     values = [json.dumps(v) if isinstance(v, (list, dict)) else v for v in fields.values()]
@@ -97,6 +117,9 @@ def fetch_pending_outcomes(conn, older_than_days: int):
 
 
 def update_outcome_backfill(conn, run_id, **fields):
+    invalid = set(fields.keys()) - DECISION_OUTCOMES_COLUMNS
+    if invalid:
+        raise ValueError(f"Invalid decision_outcomes column(s): {sorted(invalid)}")
     columns = ", ".join(f"{k} = ?" for k in fields)
     conn.execute(
         f"UPDATE decision_outcomes SET {columns} WHERE run_id = ?",
