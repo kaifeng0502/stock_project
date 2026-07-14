@@ -184,18 +184,29 @@ decision_outcomes
   backfilled_at                     -- NULL 表示待回填
 ```
 
-## 8. LLM 工厂与分级模型
+## 8. LLM 工厂与按节点模型配置
 
-`LLMFactory.get(tier)` 返回 LangChain ChatModel 实例，`tier ∈ {fast, deep}`。配置示例（`.env`）：
+`LLMFactory.get(node_name)` 返回该节点应使用的 LangChain ChatModel 实例。解析优先级（找到即用，不继续往下找）：
+
+1. **节点级覆盖**：`.env` 中若存在 `LLM_NODE_<NODE>_PROVIDER` / `LLM_NODE_<NODE>_MODEL`，直接使用（如需给 Bull/Bear 单独换一个更强的模型，只改这两行）。
+2. **分级默认值**：否则按该节点在 §4.2 声明的 tier（fast/deep）取 `LLM_TIER_<TIER>_PROVIDER` / `LLM_TIER_<TIER>_MODEL`。
+3. 两级都未配置 → 启动时报错，不静默回退到某个硬编码默认值（遵循 §1.3 失败显式化原则）。
+
+配置示例（`.env`）：
 
 ```
-LLM_FAST_PROVIDER=deepseek   LLM_FAST_MODEL=deepseek-chat
-LLM_DEEP_PROVIDER=deepseek   LLM_DEEP_MODEL=deepseek-reasoner
+# 分级默认值（多数节点用这个，不用逐个配置）
+LLM_TIER_FAST_PROVIDER=deepseek     LLM_TIER_FAST_MODEL=deepseek-chat
+LLM_TIER_DEEP_PROVIDER=deepseek     LLM_TIER_DEEP_MODEL=deepseek-reasoner
+
+# 节点级覆盖（可选，优先级高于分级默认值）
+LLM_NODE_BULL_PROVIDER=anthropic    LLM_NODE_BULL_MODEL=claude-sonnet-5
+LLM_NODE_BEAR_PROVIDER=anthropic    LLM_NODE_BEAR_MODEL=claude-sonnet-5
 ```
 
-- 各 Agent 节点声明所需 tier（§4.2），不写死 provider/model。
-- 背景分析/收敛判断类任务用 fast 模型控制成本，辩论与决策类任务用 deep 模型保证推理质量。
-- 消融实验中，同一批次的所有 variant 必须使用同一套模型配置，保证对照公平。
+- 各 Agent 节点在 §4.2 声明所需 tier 作为默认档位，不写死 provider/model；需要单独调优某个节点时再加节点级覆盖，不必逐一配置全部 9 个节点。
+- 背景分析/收敛判断类任务默认 fast 档控制成本，辩论与决策类任务默认 deep 档保证推理质量。
+- 消融实验中，同一批次的所有 variant 必须使用同一套模型配置（节点覆盖 + 分级默认值均相同），保证对照公平。
 
 ## 9. 结构化输出与 Checkpointer
 
