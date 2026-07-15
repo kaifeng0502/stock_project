@@ -324,3 +324,14 @@ stock_project/
 ## 14. 合规声明
 
 本项目为学习与研究用途的多智能体架构实验平台，所有输出仅为模型生成的分析文本，不构成投资建议，不提供实盘交易指令。README 与 UI 页脚均须展示免责声明。
+
+## 15. 已知限制与后续计划
+
+以下事项在最终整体 review 中被识别为真实缺口，但评估后判定为超出本轮修复的合理范围，记录为后续任务，不在本轮实现：
+
+- **Provenance 未接入主流程**：`eval/provenance.py` 的 `check_provenance` 目前只有单测覆盖，未被 `app/pipeline.py` 或任何 UI 页面调用，§11.4 的"溯源合格率"指标暂时算不出来。
+- **成本/延迟指标未填充**：`app/pipeline.py` 写入 `analysis_details` 时 `token_cost`/`latency_ms` 恒为 `None`，§11.4 的成本/延迟统计缺少数据来源。
+- **评估看板缺少部分图表**：Streamlit 评估看板目前只有命中率/Brier/校准分桶，§11.6 列出的消融三组对比、收敛轮数直方图、alpha 分布、溯源合格率等图表尚未实现。
+- **"观望"未单独评估**：§11.1 要求单独评估观望决策的 |alpha| 是否显著小于方向性决策，`eval/metrics.py` 目前只是把观望排除在命中率/Brier计算之外，没有实现这个专门的对比。
+- **`datetime.utcnow()` 已废弃**：`app/pipeline.py`、`eval/backfill.py` 等处仍使用已废弃的 `datetime.datetime.utcnow()`，应迁移到 `datetime.now(datetime.UTC)`。
+- **真正的跨进程崩溃恢复未实现**：`app/graph.py` 的 checkpointer 能在同一次 `run_analysis` 调用内提供 resume 能力，但每次调用都会生成全新的 `thread_id`，且没有"重试某个特定失败 run_id"的入口，所以真正跨进程崩溃后的恢复目前不可用——这需要一个尚未设计的"恢复指定 run"API，超出本轮修复范围。
