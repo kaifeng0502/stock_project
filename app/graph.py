@@ -6,7 +6,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from app.state import TraderState
 from app.agents import (
     fundamental, risk, technical, sentiment,
-    bull, bear, moderator, manager, risk_review, single_llm,
+    bull, bear, moderator, manager, risk_review, single_llm, finalize_without_review,
 )
 
 ANALYSTS = ("fundamental", "risk", "technical", "sentiment")
@@ -33,14 +33,21 @@ def build_graph(variant: str = "full") -> StateGraph:
         graph.add_edge(START, name)
 
     graph.add_node("manager", manager.run)
+
+    if variant == "no_debate":
+        # §11.3: "四份背景报告 -> 投资经理直接决策（跳过辩论与风控复核）" --
+        # skip BOTH the debate AND the risk review, straight to a pass-through
+        # final decision. risk_review must never be reachable in this variant.
+        graph.add_node("finalize_without_review", finalize_without_review.run)
+        for name in ANALYSTS:
+            graph.add_edge(name, "manager")
+        graph.add_edge("manager", "finalize_without_review")
+        graph.add_edge("finalize_without_review", END)
+        return graph
+
     graph.add_node("risk_review", risk_review.run)
     graph.add_edge("manager", "risk_review")
     graph.add_edge("risk_review", END)
-
-    if variant == "no_debate":
-        for name in ANALYSTS:
-            graph.add_edge(name, "manager")
-        return graph
 
     # variant == "full"
     graph.add_node("bull", bull.run)

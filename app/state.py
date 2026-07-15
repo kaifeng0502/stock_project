@@ -20,6 +20,7 @@ class TraderState(TypedDict, total=False):
     debate_history: list[DebateTurn]
     debate_round: int
     should_continue_debate: bool
+    debate_forced_stop: bool
     preliminary_decision: PreliminaryDecision
     risk_review: RiskReview
     final_decision: FinalDecision

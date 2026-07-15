@@ -53,13 +53,25 @@ def test_full_graph_converges_after_two_rounds(monkeypatch, tmp_path):
 
 def test_no_debate_variant_skips_bull_bear(monkeypatch, tmp_path):
     _install_fake_full_flow(monkeypatch)
+
+    def risk_review_should_not_be_called(state):
+        raise AssertionError("risk_review must be unreachable in the no_debate variant")
+
+    monkeypatch.setattr(risk_review, "run", risk_review_should_not_be_called)
+
     app = compile_graph(variant="no_debate", checkpoint_path=str(tmp_path / "ckpt2.db"))
     result = app.invoke(
         {"stock_code": "600519", "debate_history": [], "debate_round": 0},
         config={"configurable": {"thread_id": "t2"}},
     )
     assert result["debate_history"] == []
-    assert result["final_decision"]["action"] == "买入"
+    final = result["final_decision"]
+    # §11.3: no_debate skips both the debate AND the risk review -- the
+    # preliminary decision from `manager` passes straight through as final
+    # (finalize_without_review.run returns a real FinalDecision instance).
+    assert final.action == "买入"
+    assert final.confidence == 0.8
+    assert final.reasoning == "r"
 
 
 def test_single_llm_variant_bypasses_everything(monkeypatch, tmp_path):

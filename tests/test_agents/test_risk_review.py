@@ -63,3 +63,24 @@ def test_downgrade_verdict_at_zero_confidence_stays_zero(monkeypatch):
     }
     result = risk_review.run(state)
     assert result["final_decision"].confidence == 0.0
+
+
+def test_appends_forced_stop_annotation_when_flag_present(monkeypatch):
+    monkeypatch.setattr(risk_review, "get_llm", lambda node: FakeLLM(RiskReview(verdict="通过", comments="论据充分")))
+    state = {
+        "preliminary_decision": PreliminaryDecision(action="买入", confidence=0.8, reasoning="x"),
+        "risk_report": "R", "sentiment_report": "S",
+        "debate_forced_stop": True,
+    }
+    result = risk_review.run(state)
+    assert "辩论未完全收敛，谨慎参考" in result["final_decision"].reasoning
+
+
+def test_omits_forced_stop_annotation_when_flag_absent(monkeypatch):
+    monkeypatch.setattr(risk_review, "get_llm", lambda node: FakeLLM(RiskReview(verdict="通过", comments="论据充分")))
+    state = {
+        "preliminary_decision": PreliminaryDecision(action="买入", confidence=0.8, reasoning="x"),
+        "risk_report": "R", "sentiment_report": "S",
+    }
+    result = risk_review.run(state)
+    assert "辩论未完全收敛" not in result["final_decision"].reasoning

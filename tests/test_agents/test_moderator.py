@@ -30,4 +30,15 @@ def test_moderator_forces_stop_at_max_rounds_without_calling_llm(monkeypatch):
     monkeypatch.setattr(moderator, "get_llm", fail_if_called)
     state = {"debate_history": [], "debate_round": moderator.MAX_ROUNDS - 1}
     result = moderator.run(state)
-    assert result == {"debate_round": moderator.MAX_ROUNDS, "should_continue_debate": False}
+    assert result == {
+        "debate_round": moderator.MAX_ROUNDS,
+        "should_continue_debate": False,
+        "debate_forced_stop": True,
+    }
+
+
+def test_moderator_does_not_set_forced_stop_when_llm_judges_convergence(monkeypatch):
+    monkeypatch.setattr(moderator, "get_llm", lambda node: FakeLLM(False))
+    state = {"debate_history": [DebateTurn(round=1, role="bull", content="x")], "debate_round": 0}
+    result = moderator.run(state)
+    assert "debate_forced_stop" not in result

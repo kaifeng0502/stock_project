@@ -26,4 +26,9 @@ def run(state: dict) -> dict:
     else:
         final = FinalDecision(action=prelim.action, confidence=prelim.confidence, reasoning=review.comments)
 
+    if state.get("debate_forced_stop"):
+        # §10: debate hit the 6-round hard cutoff without the moderator judging
+        # convergence -- annotate the final reasoning accordingly.
+        final = final.model_copy(update={"reasoning": final.reasoning + "（辩论未完全收敛，谨慎参考）"})
+
     return {"risk_review": review, "final_decision": final}
